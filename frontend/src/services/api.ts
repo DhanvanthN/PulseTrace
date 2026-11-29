@@ -2,8 +2,6 @@ import { resolveApiBaseUrl } from "@/config/api-base";
 import { buildRequestHeaders } from "@/services/auth-headers";
 import { clearToken } from "@/services/auth-session";
 
-const API_BASE_URL = resolveApiBaseUrl();
-
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -19,7 +17,7 @@ export async function fetchJson<T>(
   path: string,
   init?: RequestInit
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${resolveApiBaseUrl()}${path}`, {
     ...init,
     credentials: "include",
     headers: buildRequestHeaders(init?.headers, {
@@ -48,10 +46,13 @@ export async function fetchJson<T>(
     }
   }
 
+  const contentType = response.headers.get("content-type") ?? "";
+  const isHtmlResponse = contentType.includes("text/html");
+
   if (!response.ok) {
     let details: unknown;
     try {
-      details = await response.json();
+      details = isHtmlResponse ? undefined : await response.json();
     } catch {
       details = undefined;
     }
@@ -64,6 +65,9 @@ export async function fetchJson<T>(
         const first = detail[0] as { msg?: string };
         message = first.msg ?? message;
       }
+    } else if (response.status === 0 || isHtmlResponse) {
+      message =
+        "Could not reach the API. Verify VITE_API_BASE_URL is set to your FastAPI backend for split-origin hosting.";
     }
     throw new ApiError(message, response.status, details);
   }
@@ -72,5 +76,16 @@ export async function fetchJson<T>(
     return undefined as T;
   }
 
-  return response.json() as Promise<T>;
+  if (isHtmlResponse) {
+    throw new ApiError(
+      "Unexpected API response from this host. Configure VITE_API_BASE_URL to your FastAPI backend.",
+      response.status
+    );
+  }
+
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw new ApiError("Invalid JSON response from API", response.status);
+  }
 }

@@ -1,3 +1,4 @@
+import { resolveApiBaseUrl } from "@/config/api-base";
 import { fetchJson } from "@/services/api";
 import type { InvestigationReportResponse, RCAInvestigateResponse, RootCauseListResponse, RootCauseCandidate } from "@/types/rca";
 
@@ -34,6 +35,6 @@ export async function getInvestigationReport(
 }
 
 export function investigationReportMarkdownUrl(projectId: string, incidentId: string): string {
-  const base = import.meta.env.VITE_API_BASE_URL ?? "";
+  const base = resolveApiBaseUrl();
   return `${base}/api/v1/projects/${projectId}/incidents/${incidentId}/investigation-report.md`;
 }
